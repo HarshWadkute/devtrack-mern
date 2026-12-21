@@ -197,6 +197,13 @@ test('Complete lifecycle, invalid transitions, resolution preservation, and know
   assert.equal(resolved1.status, 200);
   assert.equal(resolved1.data.issue.status, 'Resolved');
   assert.equal(resolved1.data.issue.resolutions.length, 1);
+  assert.equal(resolved1.data.issue.resolutions[0].rootCause, 'Empty query string was parsed as invalid filter.');
+  assert.equal(resolved1.data.issue.resolutions[0].solutionExplanation, 'Added trim check before building regex filter.');
+  assert.equal(resolved1.data.issue.resolutions[0].codeSnippet, 'if (search && search.trim()) { ... }');
+  assert.equal(
+    resolved1.data.issue.resolutions[0].referenceUrl,
+    'https://github.com/example/devtrack/pull/1'
+  );
 
   // Not yet in Knowledge Base because status is Resolved, not Closed
   const kbBeforeClose = await apiRequest('/api/issues/knowledge-base');
@@ -231,6 +238,22 @@ test('Complete lifecycle, invalid transitions, resolution preservation, and know
   assert.equal(reopened.status, 200);
   assert.equal(reopened.data.issue.status, 'Reopened');
   assert.equal(reopened.data.issue.resolutions.length, 1);
+  assert.equal(
+    reopened.data.issue.resolutions[0].rootCause,
+    'Empty query string was parsed as invalid filter.'
+  );
+  assert.equal(
+    reopened.data.issue.resolutions[0].solutionExplanation,
+    'Added trim check before building regex filter.'
+  );
+  assert.equal(
+    reopened.data.issue.resolutions[0].codeSnippet,
+    'if (search && search.trim()) { ... }'
+  );
+  assert.equal(
+    reopened.data.issue.resolutions[0].referenceUrl,
+    'https://github.com/example/devtrack/pull/1'
+  );
   assert.equal(reopened.data.issue.resolutions[0].verification.verifierName, 'Harsh Wadkute');
 
   const kbAfterReopen = await apiRequest('/api/issues/knowledge-base');
@@ -254,6 +277,36 @@ test('Complete lifecycle, invalid transitions, resolution preservation, and know
   });
   assert.equal(resolved2.status, 200);
   assert.equal(resolved2.data.issue.resolutions.length, 2);
+  assert.equal(
+    resolved2.data.issue.resolutions[0].rootCause,
+    'Empty query string was parsed as invalid filter.'
+  );
+  assert.equal(
+    resolved2.data.issue.resolutions[0].solutionExplanation,
+    'Added trim check before building regex filter.'
+  );
+  assert.equal(
+    resolved2.data.issue.resolutions[0].codeSnippet,
+    'if (search && search.trim()) { ... }'
+  );
+  assert.equal(
+    resolved2.data.issue.resolutions[0].referenceUrl,
+    'https://github.com/example/devtrack/pull/1'
+  );
+  assert.equal(resolved2.data.issue.resolutions[0].verification.verifierName, 'Harsh Wadkute');
+
+  const invalidResolveAgain = await apiRequest(`/api/issues/${id}/resolve`, {
+    method: 'POST',
+    body: JSON.stringify({
+      resolverName: 'Priya Nair',
+      rootCause: 'This resolution must not be added.',
+      solutionExplanation: 'Resolving twice without reopening must fail.'
+    })
+  });
+  assert.equal(invalidResolveAgain.status, 409);
+  const unchangedAfterInvalidResolve = await apiRequest(`/api/issues/${id}`);
+  assert.equal(unchangedAfterInvalidResolve.data.issue.status, 'Resolved');
+  assert.equal(unchangedAfterInvalidResolve.data.issue.resolutions.length, 2);
 
   const closed2 = await apiRequest(`/api/issues/${id}/close`, {
     method: 'PATCH',
@@ -265,6 +318,12 @@ test('Complete lifecycle, invalid transitions, resolution preservation, and know
   assert.equal(closed2.status, 200);
   assert.equal(closed2.data.issue.status, 'Closed');
   assert.equal(closed2.data.issue.resolutions.length, 2);
+  assert.equal(
+    closed2.data.issue.resolutions[0].rootCause,
+    'Empty query string was parsed as invalid filter.'
+  );
+  assert.equal(closed2.data.issue.resolutions[0].verification.verifierName, 'Harsh Wadkute');
+  assert.equal(closed2.data.issue.resolutions[1].verification.verifierName, 'Sneha Kulkarni');
 
   const kbFinal = await apiRequest('/api/issues/knowledge-base?search=escapeRegex');
   assert.equal(kbFinal.data.total, 1);
@@ -274,11 +333,28 @@ test('Comments reject empty text and append valid comments with activity history
   const { data: created } = await createSampleIssue();
   const id = created.issue._id;
 
-  const emptyComment = await apiRequest(`/api/issues/${id}/comments`, {
-    method: 'POST',
-    body: JSON.stringify({ authorName: 'Harsh', text: '   ' })
-  });
-  assert.equal(emptyComment.status, 400);
+  const invalidComments = [
+    { authorName: 'Harsh', text: '' },
+    { authorName: 'Harsh', text: '   ' },
+    { authorName: '   ', text: 'A valid comment body.' },
+    { authorName: 'Harsh', text: null },
+    { authorName: 'Harsh' }
+  ];
+
+  for (const comment of invalidComments) {
+    const response = await apiRequest(`/api/issues/${id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify(comment)
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const afterInvalidComments = await apiRequest(`/api/issues/${id}`);
+  assert.equal(afterInvalidComments.data.issue.comments.length, 0);
+  assert.equal(
+    afterInvalidComments.data.issue.activityHistory.some((a) => a.actionType === 'COMMENT_ADDED'),
+    false
+  );
 
   const validComment = await apiRequest(`/api/issues/${id}/comments`, {
     method: 'POST',
@@ -287,6 +363,63 @@ test('Comments reject empty text and append valid comments with activity history
   assert.equal(validComment.status, 201);
   assert.equal(validComment.data.issue.comments.length, 1);
   assert.ok(validComment.data.issue.activityHistory.some((a) => a.actionType === 'COMMENT_ADDED'));
+});
+
+test('Resolution rejects unsafe reference links without changing issue state', async () => {
+  const { data: created } = await createSampleIssue();
+  const id = created.issue._id;
+
+  await apiRequest(`/api/issues/${id}/start`, {
+    method: 'PATCH',
+    body: JSON.stringify({ actorName: 'Priya Nair' })
+  });
+
+  const invalidLinks = [
+    'javascript:alert(1)',
+    'data:text/html,invalid',
+    'not-a-url',
+    `https://example.com/${'a'.repeat(500)}`
+  ];
+
+  for (const referenceUrl of invalidLinks) {
+    const response = await apiRequest(`/api/issues/${id}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({
+        resolverName: 'Priya Nair',
+        rootCause: 'The root cause is adequately explained.',
+        solutionExplanation: 'The solution is adequately described.',
+        referenceUrl
+      })
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const unchanged = await apiRequest(`/api/issues/${id}`);
+  assert.equal(unchanged.status, 200);
+  assert.equal(unchanged.data.issue.status, 'In Progress');
+  assert.equal(unchanged.data.issue.resolutions.length, 0);
+});
+
+test('Reopening an issue before resolution is rejected without changing its state', async () => {
+  const { data: created } = await createSampleIssue();
+  const id = created.issue._id;
+
+  const reopenOpenIssue = await apiRequest(`/api/issues/${id}/reopen`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      reopenedBy: 'Harsh Wadkute',
+      reason: 'Cannot reopen an issue that is still open.'
+    })
+  });
+  assert.equal(reopenOpenIssue.status, 409);
+
+  const unchanged = await apiRequest(`/api/issues/${id}`);
+  assert.equal(unchanged.data.issue.status, 'Open');
+  assert.equal(unchanged.data.issue.resolutions.length, 0);
+  assert.equal(
+    unchanged.data.issue.activityHistory.some((a) => a.actionType === 'REOPENED'),
+    false
+  );
 });
 
 test('Search, filtering, sorting, and dashboard statistics reflect real database state', async () => {
