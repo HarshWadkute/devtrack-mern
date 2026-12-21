@@ -80,106 +80,102 @@ export default function IssueDetailsView({ issueId, onBack, onDeleted, onNotify 
     setActiveAction((prev) => (prev === action ? '' : action));
   }
 
-  async function handleEditSubmit(payload) {
+  async function runIssueAction(action, fallbackMessage, onSuccess) {
     setSubmitting(true);
     setActionError('');
     try {
-      const data = await updateIssue(issue._id, payload);
-      setIssue(data.issue);
-      setIsEditing(false);
-      onNotify('success', 'Issue details updated.');
+      const result = await action();
+      onSuccess(result);
     } catch (err) {
-      setActionError(err.message || 'Failed to update issue.');
+      setActionError(err.message || fallbackMessage);
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function handleEditSubmit(payload) {
+    await runIssueAction(
+      () => updateIssue(issue._id, payload),
+      'Failed to update issue.',
+      (data) => {
+        setIssue(data.issue);
+        setIsEditing(false);
+        onNotify('success', 'Issue details updated.');
+      }
+    );
+  }
+
   async function handleDeleteConfirm() {
-    setSubmitting(true);
-    setActionError('');
-    try {
-      await deleteIssue(issue._id);
-      onNotify('success', 'Issue deleted permanently.');
-      onDeleted();
-    } catch (err) {
-      setActionError(err.message || 'Failed to delete issue.');
-      setSubmitting(false);
-    }
+    await runIssueAction(
+      () => deleteIssue(issue._id),
+      'Failed to delete issue.',
+      () => {
+        onNotify('success', 'Issue deleted permanently.');
+        onDeleted();
+      }
+    );
   }
 
   async function handleStartInvestigation(e) {
     e.preventDefault();
-    setSubmitting(true);
-    setActionError('');
-    try {
-      const data = await startInvestigation(issue._id, actorName);
-      setIssue(data.issue);
-      setActiveAction('');
-      setActorName('');
-      onNotify('success', 'Investigation started. Status is now In Progress.');
-    } catch (err) {
-      setActionError(err.message || 'Failed to start investigation.');
-    } finally {
-      setSubmitting(false);
-    }
+    await runIssueAction(
+      () => startInvestigation(issue._id, actorName),
+      'Failed to start investigation.',
+      (data) => {
+        setIssue(data.issue);
+        setActiveAction('');
+        setActorName('');
+        onNotify('success', 'Investigation started. Status is now In Progress.');
+      }
+    );
   }
 
   async function handleResolveSubmit(e) {
     e.preventDefault();
-    setSubmitting(true);
-    setActionError('');
-    try {
-      const data = await resolveIssue(issue._id, resolutionForm);
-      setIssue(data.issue);
-      setActiveAction('');
-      setResolutionForm({
-        resolverName: '',
-        rootCause: '',
-        solutionExplanation: '',
-        codeSnippet: '',
-        referenceUrl: ''
-      });
-      onNotify('success', 'Resolution submitted. Issue is now Resolved.');
-    } catch (err) {
-      setActionError(err.message || 'Failed to submit resolution.');
-    } finally {
-      setSubmitting(false);
-    }
+    await runIssueAction(
+      () => resolveIssue(issue._id, resolutionForm),
+      'Failed to submit resolution.',
+      (data) => {
+        setIssue(data.issue);
+        setActiveAction('');
+        setResolutionForm({
+          resolverName: '',
+          rootCause: '',
+          solutionExplanation: '',
+          codeSnippet: '',
+          referenceUrl: ''
+        });
+        onNotify('success', 'Resolution submitted. Issue is now Resolved.');
+      }
+    );
   }
 
   async function handleCloseSubmit(e) {
     e.preventDefault();
-    setSubmitting(true);
-    setActionError('');
-    try {
-      const data = await closeIssue(issue._id, closeForm);
-      setIssue(data.issue);
-      setActiveAction('');
-      setCloseForm({ verifierName: '', verificationNotes: '' });
-      onNotify('success', 'Issue verified and closed. Added to Knowledge Base.');
-    } catch (err) {
-      setActionError(err.message || 'Failed to verify and close issue.');
-    } finally {
-      setSubmitting(false);
-    }
+    await runIssueAction(
+      () => closeIssue(issue._id, closeForm),
+      'Failed to verify and close issue.',
+      (data) => {
+        setIssue(data.issue);
+        setActiveAction('');
+        setCloseForm({ verifierName: '', verificationNotes: '' });
+        onNotify('success', 'Issue verified and closed. Added to Knowledge Base.');
+      }
+    );
   }
 
   async function handleReopenSubmit(e) {
     e.preventDefault();
-    setSubmitting(true);
-    setActionError('');
-    try {
-      const data = await reopenIssue(issue._id, reopenForm);
-      setIssue(data.issue);
-      setActiveAction('');
-      setReopenForm({ reopenedBy: '', reason: '' });
-      onNotify('success', 'Issue reopened. Previous resolutions preserved.');
-    } catch (err) {
-      setActionError(err.message || 'Failed to reopen issue.');
-    } finally {
-      setSubmitting(false);
-    }
+    await runIssueAction(
+      () => reopenIssue(issue._id, reopenForm),
+      'Failed to reopen issue.',
+      (data) => {
+        setIssue(data.issue);
+        setActiveAction('');
+        setReopenForm({ reopenedBy: '', reason: '' });
+        onNotify('success', 'Issue reopened. Previous resolutions preserved.');
+      }
+    );
   }
 
   async function handleCommentSubmit(e) {
