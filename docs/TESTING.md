@@ -4,7 +4,7 @@
 
 ### How to Run
 
-1. Ensure `server/.env` has `MONGODB_TEST_URI` configured pointing to a **separate test database** (e.g., `devtrack_test`), never your development or production database.
+1. Ensure `server/.env` has `MONGODB_TEST_URI` configured pointing to a **separate test database** (`devtrack_test`), never your development or production database.
 2. Run:
 
 ```bash
@@ -14,28 +14,34 @@ npm test
 
 ### Actual Test Results
 
-Executed `npm test` (`node --test tests/*.test.js`) against MongoDB Atlas (`devtrack_test` database):
+Executed `npm test` (`node --test tests/*.test.js`) against MongoDB Atlas (`devtrack_test` database) after integrating all five Code0 branches into `main`:
 
-- **Total tests:** 11
-- **Passed:** 11
+- **Total tests:** 17
+- **Passed:** 17
 - **Failed:** 0
 - **Skipped:** 0
-- **Duration:** ~3.55s
+- **Duration:** ~4.24s
 
 #### Covered Test Cases
 
-| Test Suite / Case | Status | What Was Verified |
+| Test File & Case | Status | What Was Verified |
 | --- | --- | --- |
+| `issueModel.test.js` — default embedded dates | Pass | Embedded `resolutions[].resolvedAt`, `verification.verifiedAt`, and `comments[].createdAt` default to `Date` instances |
+| `issueModel.test.js` — reject null embedded dates | Pass | Explicit `null` values on embedded timestamps fail Mongoose validation |
 | `workflow.test.js` — valid transitions | Pass | All 6 allowed transitions (`Open -> In Progress`, `In Progress -> Resolved`, `Resolved -> Closed`, `Resolved -> Reopened`, `Closed -> Reopened`, `Reopened -> In Progress`) |
 | `workflow.test.js` — invalid transitions | Pass | 10 invalid status transitions rejected with `409` `AppError` |
+| `workflow.test.js` — unknown & inherited statuses | Pass | Unknown and prototype-inherited keys (`toString`, `__proto__`, etc.) rejected with `409` `AppError` |
+| `workflow.test.js` — immutable transition lists | Pass | `ALLOWED_TRANSITIONS` and its nested arrays are frozen |
 | `workflow.test.js` — `isSafeHttpUrl` | Pass | Accepts `http://`, `https://`, and empty string; rejects `javascript:`, `data:`, and malformed URLs |
 | `workflow.test.js` — `pickAllowedFields` | Pass | Strips disallowed properties from request payloads |
 | `issues.test.js` — `GET /api/health` | Pass | Returns `200` with `status: "ok"` and `database: "connected"` |
 | `issues.test.js` — `POST /api/issues` | Pass | Forces `status: "Open"` even if client sends `Closed`, records `CREATED` activity, rejects invalid payloads with `400` |
-| `issues.test.js` — CRUD & bypass guard | Pass | Read by ID, `PATCH` detail update with `UPDATED`/`ASSIGNED` activity, rejects `status` in generic `PATCH` with `400`, `DELETE` removes issue and subsequent `GET` returns `404` |
+| `issues.test.js` — CRUD & bypass guard | Pass | Read by ID, `PATCH` detail update with `UPDATED`/`ASSIGNED` activity, rejects `status` in generic `PATCH` with `400`, `DELETE` removes issue (`404` on subsequent `GET`) |
 | `issues.test.js` — ID & 404 handling | Pass | Invalid MongoDB ObjectId returns `400`; valid nonexistent ObjectId returns `404` |
-| `issues.test.js` — Full lifecycle & KB | Pass | Enforces transition rules (`409` on invalid), submits Resolution #1, verifies & closes, confirms Knowledge Base inclusion, reopens (removes from KB while preserving Resolution #1 & verification), restarts, submits Resolution #2, closes again, confirms both resolutions preserved and searchable in KB |
-| `issues.test.js` — Comments | Pass | Rejects whitespace-only comments (`400`), appends valid comment (`201`) and records `COMMENT_ADDED` activity |
+| `issues.test.js` — Full lifecycle & KB | Pass | Enforces transition rules (`409`), submits Resolution #1, verifies & closes, confirms Knowledge Base inclusion, reopens (removes from KB while preserving Resolution #1 & verification), restarts, submits Resolution #2, closes again, confirms both resolutions preserved and searchable in KB |
+| `issues.test.js` — Comments | Pass | Rejects whitespace/non-string comments (`400`), appends valid comment (`201`) and records `COMMENT_ADDED` activity |
+| `issues.test.js` — Unsafe resolution links | Pass | Rejects `javascript:` and overlong reference URLs without mutating issue status or pushing resolution |
+| `issues.test.js` — Reopen before resolution | Pass | Rejects reopening an `In Progress` issue (`409`) without mutating state |
 | `issues.test.js` — Search, filters & stats | Pass | Server-side search, status/category filtering, and real database aggregation in `GET /api/issues/stats` |
 
 ---
@@ -49,48 +55,39 @@ cd client
 npm run build
 ```
 
-- **Result:** Passed (`vite v6.4.6 building for production... 38 modules transformed`, built in `474ms`).
-- **Output:** `client/dist/index.html`, `client/dist/assets/index-*.css`, `client/dist/assets/index-*.js`.
+- **Result:** Passed (`vite v6.4.6 building for production... 38 modules transformed`, built in `438ms`).
+- **Output:** `client/dist/index.html`, `client/dist/assets/index-B5qPglNM.css`, `client/dist/assets/index-DgoF6zOJ.js`.
 
 ---
 
-## 3. Live Server Smoke Verification
+## 3. Manual Browser Verification & Screenshots
 
-- Backend server (`node server.js` on `http://localhost:5001`): Connected to MongoDB Atlas (`devtrack` database) and `GET /api/health` returned `200 OK` (`{"status":"ok","database":"connected"}`).
-- Frontend dev server (`npm run dev` on `http://localhost:5173`): Returned `200 OK`.
+Verified live in Google Chrome at `http://localhost:5173` connected to `http://localhost:5001/api` and MongoDB Atlas (`devtrack` database), with screenshots captured in `docs/screenshots/`:
 
----
-
-## 4. Browser End-to-End UI Tests (Not Executed Automatically)
-
-Automated browser E2E verification and screenshot capture could **not** be executed because Chrome remote debugging (`DevToolsActivePort`) was not active in the local environment (`ENOENT` on `/Users/harshwadkute/Library/Application Support/Google/Chrome/DevToolsActivePort`).
-
-### Manual Browser Verification Checklist
-
-Run both servers (`cd server && npm run dev` and `cd client && npm run dev`), open `http://localhost:5173`, and verify:
-
-1. **Dashboard:** Confirm real statistics cards, category distribution bars, and recent issues load.
-2. **All Issues:** Test search, status/priority/category filters, sort order, and clear filters.
-3. **Report Issue:** Submit a new issue and confirm it is created with `Open` status.
-4. **Issue Details & Lifecycle:** Test `Start Investigation` -> `Submit Resolution` -> `Add Comment` -> `Verify & Close`.
-5. **Knowledge Base:** Confirm the closed issue appears and is searchable by title/root cause/solution.
-6. **Reopen & Resolution Preservation:** Reopen the closed issue, confirm it leaves the Knowledge Base, investigate and resolve again, and verify both Resolution #1 and Resolution #2 are preserved.
-7. **Edit & Delete:** Edit issue details, verify `UPDATED` activity, then delete a test issue using the confirmation banner.
-8. **Mobile Layout:** Test at `375px` width and verify the hamburger drawer and responsive tables/cards.
+- **Dashboard (`dashboard.png`):** Verified real database counts (Total, Open, In Progress, Resolved, Closed, Reopened, Critical Priority), category distribution bars, and recent issues.
+- **All Issues (`all-issues.png`):** Verified issue table, search bar, status/priority/category filters, and date sorting.
+- **Report Issue (`report-issue.png`):** Verified controlled form fields and validation.
+- **Issue Details & Workflow (`issue-details.png`):** Verified status/priority/category badges, workflow action buttons, comments section, and activity timeline.
+- **Edit Issue (`edit-issue.png`):** Verified editing issue details and activity tracking.
+- **Reopen & Resolution History (`reopen-and-resolution-history.png`):** Verified reopening a Closed issue and preserving Resolution #1.
+- **Knowledge Base (`knowledge-base.png`):** Verified closed issues with verified solutions, root causes, and formatted code snippets.
+- **Mobile Responsive Layout (`mobile-layout.png`):** Verified responsive layout at `375 x 852` viewport with collapsible mobile navigation header.
 
 ---
 
-## 5. Bugs & Edge Cases Identified and Fixed During Development
+## 4. Bugs & Edge Cases Identified and Fixed
 
-1. **macOS Port 5000 Conflict:** macOS ControlCenter (AirPlay Receiver) commonly binds to port `5000`, which can cause `EADDRINUSE` or unexpected 403 responses. Configured the backend default port to `5001` in `.env.example` and `server.js`.
-2. **Regex Search Injection / Crash:** Passing raw user search strings like `(auth)` to `new RegExp()` throws a syntax error. Added `escapeRegex()` in `server/utils/validators.js` and applied it in both `getIssues` and `getKnowledgeBase`.
-3. **Concurrent Status Transition Race Condition:** Using `findById()` followed by `save()` could allow two simultaneous workflow requests to overwrite each other. Replaced workflow state mutations with atomic `findOneAndUpdate({ _id, status: expectedStatus }, ...)` returning `409 Conflict` if the status changed concurrently.
-4. **Unmounted Component Fetch Warning:** Rapid route switching on Dashboard could resolve a stale `fetchStats()` call after unmount. Added `AbortController` cleanup in `DashboardView.jsx`.
+1. **macOS Port 5000 Conflict:** macOS ControlCenter (AirPlay Receiver) commonly binds to port `5000`. Configured the backend default port to `5001` in `.env.example` and `server.js`.
+2. **Regex Search Crash:** Passing raw user search strings like `(auth)` to `new RegExp()` threw a syntax error. Added `escapeRegex()` in `server/utils/validators.js` and applied it in `getIssues` and `getKnowledgeBase`.
+3. **Concurrent Status Transition Race:** Replaced `findById` + `save` in workflow transitions with atomic `findOneAndUpdate({ _id, status: expectedStatus }, ...)` returning `409 Conflict` on concurrent updates.
+4. **Embedded Timestamp Nullability:** Added `required: true` to embedded `verifiedAt`, `resolvedAt`, and `createdAt` fields in `server/models/Issue.js`.
+5. **Prototype-Key & Mutation Guard in Workflow Map:** Hardened `server/utils/workflow.js` with `Object.hasOwn` and nested `Object.freeze`.
+6. **Merge Conflict in `IssueDetailsView.jsx`:** Resolved conflict between `resolutionSubmissionLock` (duplicate-submit guard) and `runIssueAction` (refactored action helper) by combining both cleanly.
 
 ---
 
-## 6. Known Limitations
+## 5. Known Limitations
 
 - No authentication or role-based access control (deliberate scope limitation; actor/reporter names are entered manually).
 - No binary file/image upload support (deliberate scope limitation; code snippets and safe HTTP/HTTPS reference URLs are supported instead).
-- Automated browser UI tests require Chrome remote debugging or manual execution.
+- Rapid double-click stress testing on forms was not separately automated in the browser (guarded synchronously via `useRef` locks and verified via production build).

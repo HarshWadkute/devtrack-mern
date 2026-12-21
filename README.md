@@ -111,6 +111,7 @@ devtrack/
 │   ├── routes/
 │   │   └── issueRoutes.js
 │   ├── tests/
+│   │   ├── issueModel.test.js
 │   │   ├── issues.test.js
 │   │   └── workflow.test.js
 │   ├── utils/
@@ -246,19 +247,60 @@ cd server
 npm test
 ```
 
-Latest observed results: **11/11 tests passing** in ~3.55s, and `client` production build (`npm run build`) succeeded in 474ms. See [TESTING.md](docs/TESTING.md) for full details, including browser testing status.
+Latest observed results: **17/17 tests passing** in ~4.24s, and `client` production build (`npm run build`) succeeded in 438ms. See [TESTING.md](docs/TESTING.md) for full details and manual browser verification results.
 
 ---
 
 ## Application Screenshots
 
-Screenshots are stored in `docs/screenshots/`. (Capture and add the following screenshots from the running app: `dashboard.png`, `all-issues.png`, `report-issue.png`, `issue-details.png`, `resolution-submission.png`, `resolution-history.png`, `knowledge-base.png`, `mobile-layout.png`.)
+### Dashboard
+![Dashboard](docs/screenshots/dashboard.png)
+
+### All Issues & Filters
+![All Issues](docs/screenshots/all-issues.png)
+
+### Report Issue
+![Report Issue](docs/screenshots/report-issue.png)
+
+### Issue Details & Activity Timeline
+![Issue Details](docs/screenshots/issue-details.png)
+
+### Edit Issue Details
+![Edit Issue](docs/screenshots/edit-issue.png)
+
+### Reopen Issue & Resolution History
+![Reopen and Resolution History](docs/screenshots/reopen-and-resolution-history.png)
+
+### Verified Knowledge Base
+![Knowledge Base](docs/screenshots/knowledge-base.png)
+
+### Mobile Responsive Layout
+![Mobile Layout](docs/screenshots/mobile-layout.png)
 
 ---
 
-## AI Development Experience
+## AI Development Experience (Code0)
 
-The **Code0 VS Code extension** activity documentation is **pending completion by the developer**. Once completed, the 5 structured Code0 review activities and screenshots will be documented in [AI_USAGE.md](docs/AI_USAGE.md).
+Five targeted code-review, hardening, testing, and refactoring activities were completed using the **Code0 VS Code extension** on dedicated `code0/*` branches and integrated into `main`:
+
+1. **Database Schema Validation (`code0/require-issue-embedded-dates`):** Added `required: true` to embedded `verifiedAt`, `resolvedAt`, and comment `createdAt` timestamps in `server/models/Issue.js` with model tests in `server/tests/issueModel.test.js`.
+2. **Hardening Status Transitions (`code0/harden-issue-status-transitions`):** Added `Object.hasOwn` guards and nested `Object.freeze` in `server/utils/workflow.js` with regression tests in `server/tests/workflow.test.js`.
+3. **Preventing Duplicate Form Submissions (`code0/prevent-duplicate-issue-form-submissions`):** Added synchronous `useRef` submission locks in `ReportIssueView.jsx` and `IssueDetailsView.jsx`.
+4. **Testing Workflow Edge Cases (`code0/cover-issue-workflow-edge-cases`):** Added integration tests in `server/tests/issues.test.js` for invalid transitions, unsafe/overlong URLs, non-string/empty comments, and full resolution history preservation.
+5. **Refactoring Issue Action Handling (`code0/refactor-issue-action-handling`):** Extracted a shared `runIssueAction` helper in `IssueDetailsView.jsx` and combined it with the synchronous resolution submission lock.
+
+Full prompts, changes, independent verification, and Code0 screenshots are documented in [AI_USAGE.md](docs/AI_USAGE.md).
+
+<details>
+<summary>Code0 Activity Screenshots</summary>
+
+![Activity 1 - Schema Validation](docs/code0/activity-1-schema-validation.png)
+![Activity 2 - Status Transitions](docs/code0/activity-2-status-transitions.png)
+![Activity 3 - Duplicate Submissions](docs/code0/activity-3-duplicate-submissions.png)
+![Activity 4 - Workflow Edge Cases](docs/code0/activity-4-workflow-edge-cases.png)
+![Activity 5 - Action Refactoring](docs/code0/activity-5-action-refactoring.png)
+
+</details>
 
 ---
 
