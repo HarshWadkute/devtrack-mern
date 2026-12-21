@@ -8,11 +8,11 @@ export const ISSUE_STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed', 'Reo
  * Enforced issue status transition map.
  */
 export const ALLOWED_TRANSITIONS = Object.freeze({
-  Open: ['In Progress'],
-  'In Progress': ['Resolved'],
-  Resolved: ['Closed', 'Reopened'],
-  Closed: ['Reopened'],
-  Reopened: ['In Progress']
+  Open: Object.freeze(['In Progress']),
+  'In Progress': Object.freeze(['Resolved']),
+  Resolved: Object.freeze(['Closed', 'Reopened']),
+  Closed: Object.freeze(['Reopened']),
+  Reopened: Object.freeze(['In Progress'])
 });
 
 /**
@@ -22,10 +22,11 @@ export const ALLOWED_TRANSITIONS = Object.freeze({
  * @returns {boolean}
  */
 export function canTransition(currentStatus, targetStatus) {
-  const allowed = ALLOWED_TRANSITIONS[currentStatus];
-  if (!allowed) {
+  if (!Object.hasOwn(ALLOWED_TRANSITIONS, currentStatus)) {
     return false;
   }
+
+  const allowed = ALLOWED_TRANSITIONS[currentStatus];
   return allowed.includes(targetStatus);
 }
 
