@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createIssue } from '../api.js';
 import IssueForm from './IssueForm.jsx';
 
 export default function ReportIssueView({ onCreated, onCancel, onNotify }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const submissionLock = useRef(false);
 
   async function handleSubmit(payload) {
+    if (submissionLock.current) return;
+    submissionLock.current = true;
     setSubmitting(true);
     setError('');
     try {
@@ -16,6 +19,7 @@ export default function ReportIssueView({ onCreated, onCancel, onNotify }) {
     } catch (err) {
       setError(err.message || 'Failed to create issue.');
     } finally {
+      submissionLock.current = false;
       setSubmitting(false);
     }
   }

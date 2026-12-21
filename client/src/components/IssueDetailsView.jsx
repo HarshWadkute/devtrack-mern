@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   addComment,
   closeIssue,
@@ -33,6 +33,7 @@ export default function IssueDetailsView({ issueId, onBack, onDeleted, onNotify 
   const [activeAction, setActiveAction] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
+  const resolutionSubmissionLock = useRef(false);
 
   // Workflow form states
   const [actorName, setActorName] = useState('');
@@ -127,6 +128,8 @@ export default function IssueDetailsView({ issueId, onBack, onDeleted, onNotify 
 
   async function handleResolveSubmit(e) {
     e.preventDefault();
+    if (resolutionSubmissionLock.current) return;
+    resolutionSubmissionLock.current = true;
     setSubmitting(true);
     setActionError('');
     try {
@@ -144,6 +147,7 @@ export default function IssueDetailsView({ issueId, onBack, onDeleted, onNotify 
     } catch (err) {
       setActionError(err.message || 'Failed to submit resolution.');
     } finally {
+      resolutionSubmissionLock.current = false;
       setSubmitting(false);
     }
   }
