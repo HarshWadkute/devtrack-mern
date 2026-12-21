@@ -20,6 +20,7 @@ const verificationSchema = new mongoose.Schema(
     },
     verifiedAt: {
       type: Date,
+      required: true,
       default: Date.now
     }
   },
@@ -66,6 +67,7 @@ const resolutionSchema = new mongoose.Schema(
     },
     resolvedAt: {
       type: Date,
+      required: true,
       default: Date.now
     },
     verification: {
@@ -94,6 +96,7 @@ const commentSchema = new mongoose.Schema(
     },
     createdAt: {
       type: Date,
+      required: true,
       default: Date.now
     }
   },
